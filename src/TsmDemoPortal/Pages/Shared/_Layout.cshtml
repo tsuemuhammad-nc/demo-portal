@@ -1,0 +1,30 @@
+@inject IWebHostEnvironment Env
+@inject IConfiguration Config
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@ViewData["Title"] | TSM Demo Portal</title>
+  <link rel="stylesheet" href="~/site.css" asp-append-version="true">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">TSM Demo Portal</a>
+    <span class="badge @Env.EnvironmentName.ToLowerInvariant()">@Env.EnvironmentName</span>
+    <nav>
+      <a href="/Profile">Profile</a>
+      @if (User.Identity?.IsAuthenticated == true)
+      {
+        <a href="/MicrosoftIdentity/Account/SignOut">Sign out</a>
+      }
+      else if (AuthSettings.Missing(Config).Count == 0)
+      {
+        <a href="/MicrosoftIdentity/Account/SignIn">Sign in</a>
+      }
+    </nav>
+  </header>
+  <main>@RenderBody()</main>
+  <footer>Build @BuildInfo.Version</footer>
+</body>
+</html>

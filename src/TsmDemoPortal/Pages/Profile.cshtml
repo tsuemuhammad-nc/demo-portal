@@ -1,0 +1,12 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject IConfiguration Config
+@{ ViewData["Title"] = "Profile"; }
+<h1>Your profile</h1>
+<p>The claims this app expects in the sign-in token, and whether they arrived.</p>
+<dl>
+  @foreach (var claim in AuthSettings.TokenClaims(Config))
+  {
+    <dt>@claim</dt><dd>@(User.FindFirst(claim)?.Value ?? "Missing from the token")</dd>
+  }
+</dl>

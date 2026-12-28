@@ -1,0 +1,12 @@
+bin/
+obj/
+out/
+.tools/
+.vs/
+.vscode/
+TestResults/
+__pycache__/
+*.user
+.env
+.DS_Store
+release-notes.md

@@ -1,0 +1,73 @@
+# Deploys an artifact that's already built. It never compiles, so what was tested is what ships.
+#
+# Approvals can't be set in YAML. They're on the Environment: Pipelines > Environments > TSM Production > Approvals and checks.
+# Set that up BEFORE the first run. Azure DevOps creates a missing Environment by itself, with no approval on it.
+parameters:
+  - name: environment                    # the app's ASPNETCORE_ENVIRONMENT, which picks its appsettings file
+    type: string
+    values: [Test, Production]
+  - name: azureDevOpsEnvironment         # must match the name in Pipelines > Environments exactly
+    type: string
+  - name: dependsOn
+    type: string
+  - name: artifact
+    type: string
+    default: drop
+
+stages:
+  - stage: ${{ parameters.environment }}
+    displayName: Deploy to ${{ parameters.environment }}
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))     # never from a pull request or side branch
+    jobs:
+      - deployment: Deploy
+        displayName: Deploy to ${{ parameters.environment }}
+        timeoutInMinutes: 10
+        environment: ${{ parameters.azureDevOpsEnvironment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: ${{ parameters.artifact }}
+
+                - bash: sha256sum -c checksum.txt && cat checksum.txt
+                  displayName: Check it's the exact file that was built
+                  workingDirectory: $(Pipeline.Workspace)/${{ parameters.artifact }}
+
+                - task: UseDotNet@2
+                  displayName: Install .NET
+                  inputs:
+                    version: 10.0.x
+
+                # DEMO: there's no Azure subscription here, so the build agent stands in for the server.
+                # It starts the real artifact in this environment and checks it. For App Service, replace this step with:
+                #
+                # - task: AzureWebApp@1
+                #   inputs:
+                #     azureSubscription: SERVICE-CONNECTION-NAME
+                #     appType: webAppLinux
+                #     appName: WEB-APP-NAME-${{ lower(parameters.environment) }}
+                #     package: $(Pipeline.Workspace)/${{ parameters.artifact }}/*.zip
+                #
+                # and set these in the web app's settings, not here: AzureAd__Instance, AzureAd__Domain, AzureAd__TenantId,
+                # AzureAd__ClientId, ASPNETCORE_ENVIRONMENT, ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+                - bash: |
+                    set -euo pipefail
+                    unzip -q ./*.zip -d "$(Agent.TempDirectory)/site"
+                    cd "$(Agent.TempDirectory)/site"
+                    # Made-up values, different every run. The app won't start with placeholders outside Development.
+                    new_id() { python3 -c 'import uuid; print(uuid.uuid4())'; }
+                    export AzureAd__TenantId=$(new_id) AzureAd__ClientId=$(new_id)
+                    export AzureAd__Instance=https://demo.ciamlogin.com/ AzureAd__Domain=demo.onmicrosoft.com
+                    dotnet TsmDemoPortal.dll --urls http://localhost:5080 & app=$!
+                    trap 'kill $app' EXIT
+                    health=$(curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://localhost:5080/health)
+                    echo "$health"
+                    grep -q '"environment":"${{ parameters.environment }}"' <<<"$health"
+                    grep -q '"version":"$(Build.BuildNumber)+$(Build.SourceVersion)"' <<<"$health"
+                    echo "Build $(Build.BuildNumber) is running in ${{ parameters.environment }}."
+                  displayName: Start it and check it (demo server)
+                  workingDirectory: $(Pipeline.Workspace)/${{ parameters.artifact }}
+                  env:
+                    ASPNETCORE_ENVIRONMENT: ${{ parameters.environment }}

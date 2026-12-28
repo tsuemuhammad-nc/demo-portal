@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/TsmDemoPortal/TsmDemoPortal.csproj" />
+  <Project Path="tests/TsmDemoPortal.Tests/TsmDemoPortal.Tests.csproj" />
+</Solution>

@@ -1,0 +1,25 @@
+@page
+@inject IWebHostEnvironment Env
+@inject IConfiguration Config
+@{
+  ViewData["Title"] = "Home";
+  var missing = AuthSettings.Missing(Config);
+}
+<h1>One build, two environments, no surprises</h1>
+<p>Test and Production run the same build. This page shows which one is running, where, and how its sign-in is set up.</p>
+<dl>
+  <dt>Environment</dt><dd>@Env.EnvironmentName</dd>
+  <dt>Build</dt><dd>@BuildInfo.Version</dd>
+  <dt>Sign-in</dt>
+  <dd>
+    @if (missing.Count == 0)
+    {
+      <text>Ready, through Entra External ID</text>
+    }
+    else
+    {
+      <text>Not set up. Still needed: @string.Join(", ", missing)</text>
+    }
+  </dd>
+  <dt>Scopes</dt><dd>@string.Join(", ", AuthSettings.Scopes(Config))</dd>
+</dl>
