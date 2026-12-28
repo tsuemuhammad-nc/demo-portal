@@ -1,0 +1,38 @@
+# The same three gates as azure-pipelines.yml, for pull requests on GitHub.
+# The rule on main requires the job called "Security gates", so renaming it here means changing the rule too.
+name: Security gates
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: Security gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0                 # the whole history, for the secret scan
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # Each gate runs even if an earlier one failed, so one run shows every problem.
+      - name: 'Gate: secrets (gitleaks)'
+        run: ./scripts/secret-scan.sh
+      - name: Restore packages
+        if: ${{ !cancelled() }}
+        run: dotnet restore --locked-mode
+      - name: 'Gate: vulnerable packages'
+        if: ${{ !cancelled() }}
+        run: python3 scripts/dependency-check.py
+      - name: 'Gate: Test and Production sign-in match'
+        if: ${{ !cancelled() }}
+        run: python3 scripts/auth-parity-check.py
+      - name: Unit tests
+        run: dotnet test -c Release

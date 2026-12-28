@@ -75,4 +75,5 @@ Nothing real goes in the JSON files. Set these as environment variables, or in t
 CodeQL, secret scanning and push protection are free here only while the repo is **public**, so everything in it can be seen by anyone.
 
 - **CodeQL:** `.github/workflows/codeql.yml` runs on each push to `main`, each pull request, and every Monday. Results are under Security. Leave GitHub's "default setup" for CodeQL off, because it conflicts with this file.
+- **Security gates:** `.github/workflows/security-gates.yml` runs the same three gates as the Azure pipeline. A rule on `main` blocks merging unless they and CodeQL pass.
 - **Push protection:** run `./demo/make-blocked-branch.sh`, then `git push -u origin demo/blocked-pr`. GitHub uses its own rules, so it may or may not stop this fake.
